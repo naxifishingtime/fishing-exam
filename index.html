@@ -298,34 +298,44 @@ button:focus-visible, .choice:focus-within { outline: 3px solid var(--float); ou
       env(g, t, peak, dur * 0.4, dur * 0.6);
       src.connect(f); f.connect(g); g.connect(master); src.start(t); src.stop(t + dur + 0.05);
     }
+    let bgmBuf = null, bgmLoading = null;
+    function loadBgm() {
+      if (bgmBuf || bgmLoading || !ensure()) return bgmLoading;
+      bgmLoading = fetch('bgm.mp3').then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        .then(ab => new Promise((res, rej) => ctx.decodeAudioData(ab, res, rej)))
+        .then(buf => { bgmBuf = buf; return buf; })
+        .catch(() => { bgmLoading = null; return null; });
+      return bgmLoading;
+    }
+    let ambWanted = false;
     function startAmbient() {
+      ambWanted = true;
       if (amb || !ensure()) return;
-      const t = ctx.currentTime, out = ctx.createGain(), lp = ctx.createBiquadFilter();
-      lp.type = 'lowpass'; lp.frequency.value = 520; lp.Q.value = 0.4;
-      out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.05, t + 3);
-      lp.connect(out); out.connect(master);
-      const oscs = [[110, 'triangle', 0], [164.8, 'sine', 3], [220.5, 'sine', -4]].map(([fr, ty, det]) => {
-        const o = ctx.createOscillator(); o.type = ty; o.frequency.value = fr; o.detune.value = det; o.connect(lp); o.start(); return o;
-      });
-      const lfo = ctx.createOscillator(), lg = ctx.createGain();
-      lfo.frequency.value = 0.07; lg.gain.value = 0.018; lfo.connect(lg); lg.connect(out.gain); lfo.start();
-      amb = { out, lp, oscs, lfo };
+      const go = buf => {
+        if (!buf || amb || !ambWanted) return;
+        const t = ctx.currentTime, out = ctx.createGain(), src = ctx.createBufferSource();
+        src.buffer = buf; src.loop = true;
+        out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.32, t + 2.5);
+        src.connect(out); out.connect(master); src.start(t);
+        amb = { out, src };
+      };
+      if (bgmBuf) go(bgmBuf); else { const pr = loadBgm(); if (pr) pr.then(go); }
     }
     function stopAmbient() {
+      ambWanted = false;
       setTense(false);
       if (!amb) return;
       const a = amb, t = ctx.currentTime; amb = null;
       a.out.gain.cancelScheduledValues(t); a.out.gain.setValueAtTime(Math.max(a.out.gain.value, 0.0001), t);
-      a.out.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
-      setTimeout(() => { a.oscs.forEach(o => o.stop()); a.lfo.stop(); }, 1400);
+      a.out.gain.exponentialRampToValueAtTime(0.0001, t + 1.8);
+      setTimeout(() => { try { a.src.stop(); } catch (e) {} }, 2000);
     }
     function setTense(v) {
       if (v === tense) return;
       tense = v;
       if (beatTimer) { clearInterval(beatTimer); beatTimer = null; }
-      if (amb) amb.lp.frequency.setTargetAtTime(v ? 900 : 520, ctx.currentTime, 2);
       if (v) {
-        const beat = () => { tone(58, { peak: 0.16, a: 0.01, d: 0.18 }); tone(52, { peak: 0.1, a: 0.01, d: 0.2, at: 0.22 }); };
+        const beat = () => { tone(58, { peak: 0.11, a: 0.01, d: 0.18 }); tone(52, { peak: 0.07, a: 0.01, d: 0.2, at: 0.22 }); };
         beat(); beatTimer = setInterval(beat, 1100);
       }
     }
@@ -345,7 +355,7 @@ button:focus-visible, .choice:focus-within { outline: 3px solid var(--float); ou
       b.querySelector('.mute').style.display = on ? 'none' : '';
     }
     return {
-      get on() { return on; }, setOn, paintToggle, startAmbient, stopAmbient, setTense, ensure,
+      get on() { return on; }, setOn, paintToggle, startAmbient, stopAmbient, setTense, ensure, loadBgm,
       select() { tone(520, { peak: 0.07, d: 0.16, glide: 700 }); tone(1040, { peak: 0.02, d: 0.12, at: 0.02 }); },
       next() { swish(0.045, 0.32); tone(784, { peak: 0.035, d: 0.35, at: 0.12 }); },
       prev() { swish(0.03, 0.25); },
