@@ -114,6 +114,23 @@ button:focus-visible, .choice:focus-within { outline: 3px solid var(--float); ou
 .board .gr { font-size: 12px; color: var(--water); }
 .board .sc { text-align: right; font-weight: 700; }
 .board .tm { text-align: right; color: var(--muted); font-size: 13px; }
+.sound-toggle { position: fixed; z-index: 20; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 500; }
+.sound-toggle[aria-pressed="true"] { color: var(--water); }
+.sound-toggle:hover { border-color: var(--water); }
+.sound-toggle:focus-visible { outline: 3px solid var(--float); outline-offset: 2px; }
+@media (max-width: 440px) { .sound-toggle .lbl { display: none; } .sound-toggle { padding: 8px; } }
+.q-card.enter { animation: qin 0.34s cubic-bezier(.2,.7,.2,1) both; }
+.q-card.enter.from-left { animation-name: qin-left; }
+@keyframes qin { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+@keyframes qin-left { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+.choice { position: relative; overflow: hidden; }
+.choice.ripple .num { animation: bob 0.45s ease-out; }
+.choice.ripple::after { content: ""; position: absolute; left: 27px; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid var(--water); opacity: 0; animation: ring 0.6s ease-out; pointer-events: none; }
+@keyframes bob { 0% { transform: translateY(0); } 35% { transform: translateY(3px); } 70% { transform: translateY(-2px); } 100% { transform: none; } }
+@keyframes ring { 0% { opacity: 0.6; transform: scale(1); } 100% { opacity: 0; transform: scale(9); } }
+.timer.warn b { animation: pulse 1.1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .q-card.enter, .choice.ripple .num, .choice.ripple::after, .timer.warn b { animation: none !important; } }
 /* question */
 .q-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
 .q-meta { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
@@ -244,11 +261,115 @@ button:focus-visible, .choice:focus-within { outline: 3px solid var(--float); ou
     return over > 0 ? Math.ceil(over / 60) * penaltyPer() : 0;
   }
   function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+  // ---- 소리: Web Audio로 직접 만든 잔잔한 배경음과 효과음 (외부 음원 없음) ----
+  const snd = (() => {
+    let ctx = null, master = null, amb = null, beatTimer = null, tense = false;
+    let on = true;
+    try { on = localStorage.getItem('exam-sound') !== 'off'; } catch (e) {}
+    const VOL = 0.55;
+    function ensure() {
+      if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return true; }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      try { ctx = new AC(); } catch (e) { return false; }
+      master = ctx.createGain(); master.gain.value = on ? VOL : 0; master.connect(ctx.destination);
+      return true;
+    }
+    function env(g, t, peak, a, d) {
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(peak, t + a);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+    }
+    function tone(freq, { type = 'sine', peak = 0.08, a = 0.008, d = 0.25, at = 0, glide = null } = {}) {
+      if (!ensure() || !on) return;
+      const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t);
+      if (glide) o.frequency.exponentialRampToValueAtTime(glide, t + a + d);
+      env(g, t, peak, a, d); o.connect(g); g.connect(master); o.start(t); o.stop(t + a + d + 0.05);
+    }
+    function swish(peak = 0.05, dur = 0.35) {
+      if (!ensure() || !on) return;
+      const t = ctx.currentTime, n = Math.floor(ctx.sampleRate * dur);
+      const buf = ctx.createBuffer(1, n, ctx.sampleRate), ch = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) ch[i] = Math.random() * 2 - 1;
+      const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = buf; f.type = 'bandpass'; f.Q.value = 1.2;
+      f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(1800, t + dur);
+      env(g, t, peak, dur * 0.4, dur * 0.6);
+      src.connect(f); f.connect(g); g.connect(master); src.start(t); src.stop(t + dur + 0.05);
+    }
+    function startAmbient() {
+      if (amb || !ensure()) return;
+      const t = ctx.currentTime, out = ctx.createGain(), lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 520; lp.Q.value = 0.4;
+      out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(0.05, t + 3);
+      lp.connect(out); out.connect(master);
+      const oscs = [[110, 'triangle', 0], [164.8, 'sine', 3], [220.5, 'sine', -4]].map(([fr, ty, det]) => {
+        const o = ctx.createOscillator(); o.type = ty; o.frequency.value = fr; o.detune.value = det; o.connect(lp); o.start(); return o;
+      });
+      const lfo = ctx.createOscillator(), lg = ctx.createGain();
+      lfo.frequency.value = 0.07; lg.gain.value = 0.018; lfo.connect(lg); lg.connect(out.gain); lfo.start();
+      amb = { out, lp, oscs, lfo };
+    }
+    function stopAmbient() {
+      setTense(false);
+      if (!amb) return;
+      const a = amb, t = ctx.currentTime; amb = null;
+      a.out.gain.cancelScheduledValues(t); a.out.gain.setValueAtTime(Math.max(a.out.gain.value, 0.0001), t);
+      a.out.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+      setTimeout(() => { a.oscs.forEach(o => o.stop()); a.lfo.stop(); }, 1400);
+    }
+    function setTense(v) {
+      if (v === tense) return;
+      tense = v;
+      if (beatTimer) { clearInterval(beatTimer); beatTimer = null; }
+      if (amb) amb.lp.frequency.setTargetAtTime(v ? 900 : 520, ctx.currentTime, 2);
+      if (v) {
+        const beat = () => { tone(58, { peak: 0.16, a: 0.01, d: 0.18 }); tone(52, { peak: 0.1, a: 0.01, d: 0.2, at: 0.22 }); };
+        beat(); beatTimer = setInterval(beat, 1100);
+      }
+    }
+    function setOn(v) {
+      on = v;
+      try { localStorage.setItem('exam-sound', v ? 'on' : 'off'); } catch (e) {}
+      if (ctx) master.gain.setTargetAtTime(v ? VOL : 0, ctx.currentTime, 0.05);
+      paintToggle();
+    }
+    function paintToggle() {
+      const b = document.getElementById('sound-toggle');
+      if (!b) return;
+      b.setAttribute('aria-pressed', String(on));
+      b.title = on ? '소리 끄기' : '소리 켜기';
+      b.querySelector('.lbl').textContent = on ? '소리 켜짐' : '소리 꺼짐';
+      b.querySelector('.wave').style.display = on ? '' : 'none';
+      b.querySelector('.mute').style.display = on ? 'none' : '';
+    }
+    return {
+      get on() { return on; }, setOn, paintToggle, startAmbient, stopAmbient, setTense, ensure,
+      select() { tone(520, { peak: 0.07, d: 0.16, glide: 700 }); tone(1040, { peak: 0.02, d: 0.12, at: 0.02 }); },
+      next() { swish(0.045, 0.32); tone(784, { peak: 0.035, d: 0.35, at: 0.12 }); },
+      prev() { swish(0.03, 0.25); },
+      start() { [392, 523.3, 659.3].forEach((f, i) => tone(f, { peak: 0.05, d: 0.5, at: i * 0.12 })); },
+      finish() { [523.3, 659.3, 784, 1046.5].forEach((f, i) => tone(f, { type: 'triangle', peak: 0.06, d: 0.9, at: i * 0.14 })); }
+    };
+  })();
+
+  (function mountToggle() {
+    const b = document.createElement('button');
+    b.id = 'sound-toggle'; b.type = 'button'; b.className = 'sound-toggle';
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" stroke="none"/><path class="wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/><path class="mute" d="M16 9l5 6M21 9l-5 6"/></svg><span class="lbl"></span>';
+    b.onclick = () => { snd.ensure(); snd.setOn(!snd.on); if (snd.on) snd.select(); };
+    document.body.appendChild(b); snd.paintToggle();
+  })();
+
+  let moveDir = 1;
+
   function startExam() {
     stopTimer(); filter = 'all';
     answers = new Array(exam.questions.length).fill(null); idx = 0;
     startAt = Date.now(); endAt = null;
     if (exam.timeLimit) timerId = setInterval(tick, 500);
+    moveDir = 1; snd.ensure(); snd.start(); snd.startAmbient();
     question();
   }
   function timerHtml() {
@@ -259,6 +380,7 @@ button:focus-visible, .choice:focus-within { outline: 3px solid var(--float); ou
     const el = document.getElementById('timer');
     if (!el) return;
     const sec = elapsed(), left = exam.timeLimit - sec;
+    snd.setTense(left <= 60);
     if (left >= 0) {
       el.className = 'timer' + (left <= 60 ? ' warn' : '');
       el.innerHTML = `<span>남은 시간</span><b>${fmt(Math.ceil(left))}</b>`;
@@ -280,7 +402,7 @@ button:focus-visible, .choice:focus-within { outline: 3px solid var(--float); ou
     app.innerHTML = `
       ${timerHtml()}
       ${floatBar()}
-      <section class="q-card">
+      <section class="q-card enter ${moveDir < 0 ? 'from-left' : 'from-right'}">
         <div class="q-meta"><span>문제 ${idx + 1}</span>${q.category ? `<span class="chip">${esc(q.category)}</span>` : ''}${q.level ? `<span class="chip">${esc(q.level)}</span>` : ''}</div>
         <p class="q-text">${esc(q.question)}</p>
         <fieldset class="choices" id="choices">
@@ -298,14 +420,17 @@ button:focus-visible, .choice:focus-within { outline: 3px solid var(--float); ou
       </div>
       <p class="hint">키보드 숫자 1~${q.choices.length}로 고르고 Enter로 넘어갈 수 있습니다.</p>`;
     app.querySelectorAll('.choice input').forEach(inp => inp.addEventListener('change', () => pick(+inp.value)));
-    document.getElementById('prev').onclick = () => { if (idx > 0) { idx--; question(); } };
+    document.getElementById('prev').onclick = () => { if (idx > 0) { idx--; moveDir = -1; snd.prev(); question(); } };
     document.getElementById('next').onclick = next;
     tick();
     window.scrollTo({ top: 0 });
   }
 
   function pick(i) {
+    if (answers[idx] !== i) snd.select();
     answers[idx] = i;
+    const lab = app.querySelector(`.choice[data-i="${i}"]`);
+    if (lab) { lab.classList.remove('ripple'); void lab.offsetWidth; lab.classList.add('ripple'); }
     app.querySelectorAll('.choice').forEach(el => el.classList.toggle('sel', +el.dataset.i === i));
     document.getElementById('next').disabled = false;
     const cells = app.querySelectorAll('.float-body i');
@@ -314,7 +439,7 @@ button:focus-visible, .choice:focus-within { outline: 3px solid var(--float); ou
 
   function next() {
     if (answers[idx] === null) return;
-    if (idx < exam.questions.length - 1) { idx++; question(); } else result();
+    if (idx < exam.questions.length - 1) { idx++; moveDir = 1; snd.next(); question(); } else result();
   }
 
   document.addEventListener('keydown', e => {
@@ -329,7 +454,7 @@ button:focus-visible, .choice:focus-within { outline: 3px solid var(--float); ou
     const qs = exam.questions, n = qs.length;
     const correct = qs.filter((q, i) => answers[i] === q.answer).length;
     const first = !endAt;
-    if (!endAt) { endAt = Date.now(); stopTimer(); }
+    if (!endAt) { endAt = Date.now(); stopTimer(); snd.stopAmbient(); snd.finish(); }
     const raw = Math.round(correct / n * 100);
     const sec = elapsed(), pen = penalty(sec);
     const score = Math.max(0, raw - pen);
@@ -367,7 +492,7 @@ button:focus-visible, .choice:focus-within { outline: 3px solid var(--float); ou
     document.getElementById('f-all').onclick = () => { filter = 'all'; result(); };
     document.getElementById('f-wrong').onclick = () => { filter = 'wrong'; result(); };
     document.getElementById('retry').onclick = () => { submitMsg = ''; startExam(); };
-    document.getElementById('home').onclick = () => { filter = 'all'; submitMsg = ''; stopTimer(); intro(); };
+    document.getElementById('home').onclick = () => { filter = 'all'; submitMsg = ''; stopTimer(); snd.stopAmbient(); intro(); };
     window.scrollTo({ top: 0 });
   }
 
