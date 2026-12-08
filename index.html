@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="붕어낚시 실력을 초보자·숙련자·초고수 단계별 객관식 시험으로 확인하고 순위표에 도전해 보세요.">
+<title>낚시능력시험</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* Layout: one narrow exam column; progress drawn as a 20-마디 찌, red 찌톱 marks the current question */
+:root {
+  --bg: #edf2ee;
+  --surface: #f8fbf8;
+  --fg: #142b25;
+  --muted: #55706a;
+  --line: #c9d8d0;
+  --water: #1f5c52;
+  --float: #e0482c;
+  --ok: #1d7a4a;
+  --ok-bg: #e1f2e7;
+  --bad: #b3352a;
+  --bad-bg: #f8e4e1;
+  --warn-bg: #fbf1d6;
+  --warn-fg: #6b4e09;
+  --font-display: "Gowun Batang", "Nanum Myeongjo", "Apple SD Gothic Neo", serif;
+  --font-body: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1916; --surface: #142420; --fg: #e3eee9; --muted: #8fa9a1; --line: #2a403a;
+    --water: #6fc2b2; --float: #ff6a4d; --ok: #5fd08f; --ok-bg: #163527; --bad: #ff8a7a; --bad-bg: #3a1c19;
+    --warn-bg: #3a3014; --warn-fg: #f0d68a; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1916; --surface: #142420; --fg: #e3eee9; --muted: #8fa9a1; --line: #2a403a;
+  --water: #6fc2b2; --float: #ff6a4d; --ok: #5fd08f; --ok-bg: #163527; --bad: #ff8a7a; --bad-bg: #3a1c19;
+  --warn-bg: #3a3014; --warn-fg: #f0d68a; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 32px 56px;
+}
+.wrap { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+h1, h2, .display { font-family: var(--font-display); font-weight: 700; text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+p { margin: 0; }
+.eyebrow { font-size: 13px; letter-spacing: 0.08em; color: var(--muted); font-weight: 500; }
+.notice { background: var(--warn-bg); color: var(--warn-fg); border-radius: 8px; padding: 10px 14px; font-size: 14px; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible, .choice:focus-within { outline: 3px solid var(--float); outline-offset: 2px; }
+.btn { border: 0; border-radius: 999px; padding: 12px 24px; font-weight: 700; background: var(--water); color: var(--bg); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--fg); border: 1px solid var(--line); }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.row.end { justify-content: space-between; }
+
+/* intro */
+.intro h1 { font-size: clamp(34px, 8vw, 52px); line-height: 1.15; }
+.intro .lede { color: var(--muted); max-width: 32em; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.facts div { padding: 14px 4px; display: flex; flex-direction: column; gap: 2px; }
+.facts div + div { border-left: 1px solid var(--line); padding-left: 16px; }
+.facts b { font-family: var(--font-display); font-size: 24px; font-variant-numeric: tabular-nums; }
+.facts span { font-size: 13px; color: var(--muted); }
+.levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.level { text-align: left; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); border-radius: 12px; padding: 14px 16px; }
+.level b { font-family: var(--font-display); font-size: 20px; }
+.level span { font-size: 14px; color: var(--muted); }
+.level small { font-size: 12px; color: var(--water); font-weight: 500; }
+.level.on { border-color: var(--float); box-shadow: inset 0 0 0 1px var(--float); }
+.level.on b { color: var(--float); }
+.grades { display: grid; gap: 6px; font-size: 14px; }
+.grades div { display: grid; grid-template-columns: 4.5em 3.5em 1fr; gap: 8px; color: var(--muted); }
+.grades div b { color: var(--fg); }
+
+/* 찌 progress */
+.float { display: flex; align-items: center; gap: 12px; }
+.float-body { flex: 1; display: grid; grid-template-columns: repeat(var(--n, 20), 1fr); height: 14px; border-radius: 7px; overflow: hidden; background: var(--line); gap: 2px; }
+.float-body i { background: transparent; transition: background 0.2s; }
+.float-body i.done { background: var(--water); }
+.float-body i.now { background: var(--float); }
+.float-count { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--muted); min-width: 4.5em; text-align: right; }
+
+.timer { display: flex; align-items: baseline; gap: 10px; justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.timer span { font-size: 13px; color: var(--muted); }
+.timer b { font-family: var(--font-display); font-size: 26px; line-height: 1; color: var(--fg); }
+.timer.warn b { color: var(--float); }
+.timer.over span, .timer.over b, .timer.over em { color: var(--bad); }
+.timer em { font-style: normal; font-size: 13px; font-weight: 700; }
+.rule { font-size: 14px; border-left: 3px solid var(--float); padding-left: 12px; }
+.time-line { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.time-line b { color: var(--fg); }
+.time-line .pen, .time-line .pen b { color: var(--bad); }
+.time-line .ok { color: var(--ok); }
+.name-field { display: flex; flex-direction: column; gap: 6px; }
+.name-field label { font-weight: 700; font-size: 14px; }
+.name-field input { font: inherit; padding: 11px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); max-width: 360px; width: 100%; }
+.name-field input:focus-visible { outline: 3px solid var(--float); outline-offset: 1px; border-color: var(--water); }
+.submit-msg:empty { display: none; }
+.submit-msg { font-size: 14px; color: var(--water); font-weight: 500; }
+.board-wrap { display: flex; flex-direction: column; gap: 10px; }
+.board { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.board li { display: grid; grid-template-columns: 2em minmax(0, 1fr) auto 4em 3.6em; gap: 10px; align-items: baseline; padding: 9px 4px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; font-size: 15px; }
+.board li.me { background: var(--surface); box-shadow: inset 3px 0 0 var(--float); }
+.board .rank { font-family: var(--font-display); font-weight: 700; color: var(--muted); text-align: center; }
+.board li:nth-child(-n+3) .rank { color: var(--float); }
+.board .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.board .gr { font-size: 12px; color: var(--water); }
+.board .sc { text-align: right; font-weight: 700; }
+.board .tm { text-align: right; color: var(--muted); font-size: 13px; }
+/* question */
+.q-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+.q-meta { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; font-size: 12px; color: var(--water); font-weight: 500; }
+.q-text { font-family: var(--font-display); font-size: clamp(20px, 4.6vw, 24px); line-height: 1.45; text-wrap: pretty; }
+.choices { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; }
+.choice { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; cursor: pointer; background: var(--bg); transition: border-color 0.15s; }
+.choice:hover { border-color: var(--water); }
+.choice input { position: absolute; opacity: 0; pointer-events: none; }
+.choice .num { flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); display: grid; place-items: center; font-size: 13px; font-weight: 700; color: var(--muted); }
+.choice.sel { border-color: var(--water); box-shadow: inset 0 0 0 1px var(--water); }
+.choice.sel .num { background: var(--water); color: var(--bg); border-color: var(--water); }
+.choice span:last-child { min-width: 0; }
+.hint { font-size: 13px; color: var(--muted); }
+
+/* result */
+.score { display: grid; grid-template-columns: auto 1fr; gap: 8px 28px; align-items: end; border-bottom: 1px solid var(--line); padding-bottom: 24px; }
+.score .big { font-family: var(--font-display); font-size: clamp(64px, 18vw, 96px); line-height: 0.9; font-variant-numeric: tabular-nums; }
+.score .big small { font-size: 0.32em; color: var(--muted); margin-left: 4px; }
+.score .grade { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.score .grade b { font-family: var(--font-display); font-size: 30px; color: var(--float); line-height: 1.1; }
+.score .grade span { color: var(--muted); font-size: 14px; }
+.score .desc { grid-column: 1 / -1; }
+.by-cat { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+.by-cat span { border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; font-variant-numeric: tabular-nums; }
+.tabs { display: flex; gap: 8px; }
+.tabs button { border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 999px; padding: 6px 14px; font-size: 14px; }
+.tabs button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.review { display: flex; flex-direction: column; gap: 12px; list-style: none; margin: 0; padding: 0; }
+.review li { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.review .head { display: flex; gap: 10px; align-items: baseline; }
+.review .mark { flex: none; font-weight: 700; font-size: 13px; border-radius: 6px; padding: 1px 8px; }
+.review .mark.ok { background: var(--ok-bg); color: var(--ok); }
+.review .mark.bad { background: var(--bad-bg); color: var(--bad); }
+.review .qt { font-weight: 500; min-width: 0; }
+.review .ans { font-size: 14px; display: grid; gap: 2px; }
+.review .ans .mine.bad { color: var(--bad); }
+.review .ans .right { color: var(--ok); }
+.review .exp { font-size: 14px; color: var(--muted); border-left: 3px solid var(--line); padding-left: 12px; }
+.empty { color: var(--muted); text-align: center; padding: 24px; }
+@media (max-width: 440px) {
+  .q-card { padding: 18px; }
+  .facts b { font-size: 20px; }
+  .grades div { grid-template-columns: 4em 3em 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+</head>
+<body>
+<div class="wrap" id="app">
+  <p class="eyebrow">문제를 불러오는 중입니다…</p>
+</div>
+
+<script>
+(function () {
+  const app = document.getElementById('app');
+  let submitMsg = '', takerName = '';
+  let data = null, exam = null, startAt = 0, endAt = null, timerId = null, answers = [], idx = 0, filter = 'all';
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const NUM = ['①','②','③','④','⑤','⑥'];
+
+  fetch('questions.json', { cache: 'no-store' })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(d => { data = d; try { takerName = localStorage.getItem('taker-name') || ''; } catch (e) {} intro(); initBoard(); })
+    .catch(() => { app.innerHTML = '<p class="notice">문제 파일(questions.json)을 불러오지 못했습니다. 페이지를 새로 고쳐 주세요.</p>'; });
+
+  function notice() {
+    if (data.notice) return `<p class="notice">${esc(data.notice)}</p>`;
+    return data.provisional ? '<p class="notice">지금은 <b>임시 문제</b>입니다. 정식 20문제가 나오면 교체됩니다.</p>' : '';
+  }
+
+  function exams() {
+    const list = data.exams && data.exams.length ? data.exams : [{ id: 'all', name: '전체', questions: data.questions }];
+    return list.map(e => Object.assign({ grades: data.grades }, e, { grades: e.grades || data.grades }));
+  }
+
+  function intro() {
+    const list = exams();
+    if (!exam || !list.some(e => e.id === exam.id)) exam = list[0];
+    else exam = list.find(e => e.id === exam.id);
+    const n = exam.questions.length;
+    const per = Math.round(100 / n * 10) / 10;
+    app.innerHTML = `
+      <section class="intro" style="display:flex;flex-direction:column;gap:20px">
+        <p class="eyebrow">${esc(data.version || '')}</p>
+        <h1>${esc(data.title || '낚시능력시험')}</h1>
+        <p class="lede">채비, 미끼, 계절, 기법, 매너까지. 붕어낚시 실력을 객관식으로 확인해 보세요. 한 문제씩 풀고 나면 점수와 등급, 문제별 해설을 보여드립니다.</p>
+        ${notice()}
+        ${list.length > 1 ? `<div class="levels" role="radiogroup" aria-label="시험 단계">
+          ${list.map(e => `<button class="level${e.id === exam.id ? ' on' : ''}" role="radio" aria-checked="${e.id === exam.id}" data-id="${esc(e.id)}">
+            <b>${esc(e.name)}</b><span>${esc(e.desc || '')}</span><small>${e.questions.length}문항</small></button>`).join('')}
+        </div>` : ''}
+        <div class="facts">
+          <div><b>${n}</b><span>문항 (4지선다)</span></div>
+          <div><b>${per}점</b><span>문항당 배점</span></div>
+          <div><b>${exam.timeLimit ? fmt(exam.timeLimit) : '무제한'}</b><span>제한 시간</span></div>
+        </div>
+        ${exam.timeLimit ? `<p class="rule">제한 시간 ${Math.round(exam.timeLimit / 60)}분을 넘겨도 계속 풀 수 있지만, 넘긴 시간 1분마다 ${penaltyPer()}점씩 감점됩니다. 시작 버튼을 누르면 시간이 바로 흐릅니다.</p>` : ''}
+        <div class="grades">
+          ${exam.grades.map(g => `<div><b>${esc(g.name)}</b><span>${esc(g.level || '')}</span><span>${g.min}점 이상</span></div>`).join('')}
+        </div>
+        <div class="name-field">
+          <label for="taker-name">응시자 이름</label>
+          <input id="taker-name" type="text" maxlength="12" autocomplete="nickname" placeholder="순위표에 표시될 이름 (최대 12자)" value="${esc(takerName)}">
+          <p class="hint" id="name-err" hidden>이름을 입력해야 시험을 시작할 수 있습니다.</p>
+        </div>
+        <div class="row"><button class="btn" id="start">${list.length > 1 ? esc(exam.name) + ' 시험 시작' : '시험 시작'}</button></div>
+      </section>
+      ${boardHtml()}`;
+    app.querySelectorAll('.level').forEach(b => b.onclick = () => { exam = list.find(e => e.id === b.dataset.id); intro(); });
+    document.getElementById('start').onclick = () => {
+      const v = document.getElementById('taker-name').value.trim();
+      if (!v) { document.getElementById('name-err').hidden = false; document.getElementById('taker-name').focus(); return; }
+      takerName = v; try { localStorage.setItem('taker-name', v); } catch (e) {}
+      startExam();
+    };
+    document.getElementById('taker-name').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('start').click(); });
+    paintBoard();
+  }
+
+  const fmt = sec => { sec = Math.max(0, Math.floor(sec)); return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); };
+  const penaltyPer = () => (typeof data.penaltyPerMinute === 'number' ? data.penaltyPerMinute : 5);
+  const elapsed = () => ((endAt || Date.now()) - startAt) / 1000;
+  function penalty(sec) {
+    if (!exam.timeLimit) return 0;
+    const over = sec - exam.timeLimit;
+    return over > 0 ? Math.ceil(over / 60) * penaltyPer() : 0;
+  }
+  function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+  function startExam() {
+    stopTimer(); filter = 'all';
+    answers = new Array(exam.questions.length).fill(null); idx = 0;
+    startAt = Date.now(); endAt = null;
+    if (exam.timeLimit) timerId = setInterval(tick, 500);
+    question();
+  }
+  function timerHtml() {
+    if (!exam.timeLimit) return '';
+    return `<div class="timer" id="timer" role="timer" aria-live="off"></div>`;
+  }
+  function tick() {
+    const el = document.getElementById('timer');
+    if (!el) return;
+    const sec = elapsed(), left = exam.timeLimit - sec;
+    if (left >= 0) {
+      el.className = 'timer' + (left <= 60 ? ' warn' : '');
+      el.innerHTML = `<span>남은 시간</span><b>${fmt(Math.ceil(left))}</b>`;
+    } else {
+      el.className = 'timer over';
+      el.innerHTML = `<span>시간 초과</span><b>+${fmt(-left)}</b><em>감점 -${penalty(sec)}점</em>`;
+    }
+  }
+
+  function floatBar() {
+    const n = exam.questions.length;
+    let cells = '';
+    for (let i = 0; i < n; i++) cells += `<i class="${i === idx ? 'now' : (answers[i] !== null ? 'done' : '')}"></i>`;
+    return `<div class="float" aria-label="진행 ${idx + 1} / ${n}"><div class="float-body" style="--n:${n}">${cells}</div><span class="float-count">${idx + 1} / ${n}</span></div>`;
+  }
+
+  function question() {
+    const q = exam.questions[idx], n = exam.questions.length, last = idx === n - 1;
+    app.innerHTML = `
+      ${timerHtml()}
+      ${floatBar()}
+      <section class="q-card">
+        <div class="q-meta"><span>문제 ${idx + 1}</span>${q.category ? `<span class="chip">${esc(q.category)}</span>` : ''}${q.level ? `<span class="chip">${esc(q.level)}</span>` : ''}</div>
+        <p class="q-text">${esc(q.question)}</p>
+        <fieldset class="choices" id="choices">
+          <legend class="hint" style="padding:0;margin-bottom:6px">답을 하나 고르세요</legend>
+          ${q.choices.map((c, i) => `
+            <label class="choice${answers[idx] === i ? ' sel' : ''}" data-i="${i}">
+              <input type="radio" name="q${idx}" id="q${idx}-c${i}" value="${i}"${answers[idx] === i ? ' checked' : ''}>
+              <span class="num">${i + 1}</span><span>${esc(c)}</span>
+            </label>`).join('')}
+        </fieldset>
+      </section>
+      <div class="row end">
+        <button class="btn ghost" id="prev"${idx === 0 ? ' disabled' : ''}>이전</button>
+        <button class="btn" id="next"${answers[idx] === null ? ' disabled' : ''}>${last ? '채점하기' : '다음 문제'}</button>
+      </div>
+      <p class="hint">키보드 숫자 1~${q.choices.length}로 고르고 Enter로 넘어갈 수 있습니다.</p>`;
+    app.querySelectorAll('.choice input').forEach(inp => inp.addEventListener('change', () => pick(+inp.value)));
+    document.getElementById('prev').onclick = () => { if (idx > 0) { idx--; question(); } };
+    document.getElementById('next').onclick = next;
+    tick();
+    window.scrollTo({ top: 0 });
+  }
+
+  function pick(i) {
+    answers[idx] = i;
+    app.querySelectorAll('.choice').forEach(el => el.classList.toggle('sel', +el.dataset.i === i));
+    document.getElementById('next').disabled = false;
+    const cells = app.querySelectorAll('.float-body i');
+    if (cells[idx]) cells[idx].className = 'now';
+  }
+
+  function next() {
+    if (answers[idx] === null) return;
+    if (idx < exam.questions.length - 1) { idx++; question(); } else result();
+  }
+
+  document.addEventListener('keydown', e => {
+    if (!data || !document.getElementById('choices')) return;
+    const q = exam.questions[idx];
+    const k = parseInt(e.key, 10);
+    if (k >= 1 && k <= q.choices.length) { const inp = document.getElementById(`q${idx}-c${k - 1}`); inp.checked = true; pick(k - 1); }
+    else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') next();
+  });
+
+  function result() {
+    const qs = exam.questions, n = qs.length;
+    const correct = qs.filter((q, i) => answers[i] === q.answer).length;
+    const first = !endAt;
+    if (!endAt) { endAt = Date.now(); stopTimer(); }
+    const raw = Math.round(correct / n * 100);
+    const sec = elapsed(), pen = penalty(sec);
+    const score = Math.max(0, raw - pen);
+    const grade = [...exam.grades].sort((a, b) => b.min - a.min).find(g => score >= g.min) || exam.grades[exam.grades.length - 1];
+    const cats = {};
+    qs.forEach((q, i) => { const c = q.category || '기타'; cats[c] = cats[c] || [0, 0]; cats[c][1]++; if (answers[i] === q.answer) cats[c][0]++; });
+    app.innerHTML = `
+      <p class="eyebrow">${esc(exam.name !== '전체' ? exam.name + ' 시험 ' : '')}채점 결과</p>
+      <section class="score">
+        <div class="big">${score}<small>점</small></div>
+        <div class="grade"><span>${esc(grade.level || '')} 등급</span><b>${esc(grade.name)}</b><span>${n}문제 중 ${correct}문제 정답</span></div>
+        <p class="desc">${esc(grade.desc || '')}</p>
+        <div class="time-line">
+          <span>원점수 <b>${raw}점</b></span>
+          <span>걸린 시간 <b>${fmt(sec)}</b>${exam.timeLimit ? ` / ${fmt(exam.timeLimit)}` : ''}</span>
+          ${exam.timeLimit ? (pen ? `<span class="pen">시간 초과 ${fmt(sec - exam.timeLimit)} · 감점 <b>-${pen}점</b></span>` : '<span class="ok">시간 안에 완료 · 감점 없음</span>') : ''}
+        </div>
+      </section>
+      <p class="submit-msg" id="submit-msg">${esc(submitMsg)}</p>
+      ${boardHtml()}
+      <div class="by-cat">${Object.entries(cats).map(([c, v]) => `<span>${esc(c)} ${v[0]}/${v[1]}</span>`).join('')}</div>
+      ${notice()}
+      <div class="row end">
+        <h2 style="font-size:22px">문제별 해설</h2>
+        <div class="tabs">
+          <button id="f-all" aria-pressed="${filter === 'all'}">전체</button>
+          <button id="f-wrong" aria-pressed="${filter === 'wrong'}">틀린 문제 ${n - correct}</button>
+        </div>
+      </div>
+      <ol class="review" id="review"></ol>
+      <div class="row"><button class="btn" id="retry">다시 풀기</button><button class="btn ghost" id="home">처음으로</button></div>`;
+    renderReview();
+    paintBoard();
+    if (first) submitScore({ score, raw, pen, sec: Math.round(sec), correct, n });
+    document.getElementById('f-all').onclick = () => { filter = 'all'; result(); };
+    document.getElementById('f-wrong').onclick = () => { filter = 'wrong'; result(); };
+    document.getElementById('retry').onclick = () => { submitMsg = ''; startExam(); };
+    document.getElementById('home').onclick = () => { filter = 'all'; submitMsg = ''; stopTimer(); intro(); };
+    window.scrollTo({ top: 0 });
+  }
+
+  // 순위표: 구글 시트 웹 앱 주소 (설치 안내서 3단계). 비워 두면 순위표 없이 시험만 동작합니다.
+  const SHEET_API = 'https://script.google.com/macros/s/AKfycbxKowvGKRP6BDdhkcOcEk6F_C4hcMNm43fMYwJ4oe-2bjBPjci_FbKN2X4ETPP8MI44-Q/exec';
+
+  let deviceId = '';
+  try { deviceId = localStorage.getItem('device-id') || ''; } catch (e) {}
+  if (!deviceId) {
+    deviceId = 'd' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
+    try { localStorage.setItem('device-id', deviceId); } catch (e) {}
+  }
+  const boards = {};
+
+  function initBoard() {}
+
+  function loadBoard(id) {
+    if (!SHEET_API) { boards[id] = { state: 'off' }; paintBoard(); return; }
+    if (!boards[id]) boards[id] = { state: 'loading' };
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 12000);
+    fetch(SHEET_API + '?level=' + encodeURIComponent(id) + '&device=' + encodeURIComponent(deviceId), { signal: ctrl.signal })
+      .then(r => r.json())
+      .then(j => { clearTimeout(t); boards[id] = { state: 'on', rows: Array.isArray(j.rows) ? j.rows : [], total: j.total || 0, myRank: j.myRank || 0, myBest: j.myBest || null }; paintBoard(); })
+      .catch(() => { clearTimeout(t); boards[id] = { state: 'error' }; paintBoard(); });
+  }
+
+  function boardHtml() {
+    return `<section class="board-wrap">
+        <div class="row end"><h2 style="font-size:22px">순위표</h2><span class="hint">${esc(exam.name !== '전체' ? exam.name + ' 시험' : '')} · 점수 높은 순, 같으면 빨리 푼 순</span></div>
+        <ol class="board" id="board"></ol>
+        <p class="hint" id="board-note"></p>
+      </section>`;
+  }
+
+  function paintBoard() {
+    const ol = document.getElementById('board'), note = document.getElementById('board-note');
+    if (!ol) return;
+    const b = boards[exam.id];
+    if (!b) { loadBoard(exam.id); return; }
+    ol.textContent = '';
+    if (b.state === 'loading') { note.textContent = '순위표를 불러오는 중입니다…'; return; }
+    if (b.state === 'off') { note.textContent = '순위표가 아직 연결되지 않았습니다.'; return; }
+    if (b.state === 'error') { note.textContent = '순위표를 불러오지 못했습니다. 잠시 후 새로 고쳐 보세요.'; return; }
+    if (!b.rows.length) { note.textContent = '아직 등록된 기록이 없습니다. 첫 번째 기록의 주인공이 되어 보세요.'; return; }
+    b.rows.forEach((r, i) => {
+      const li = document.createElement('li');
+      if (r.me) li.className = 'me';
+      const rank = document.createElement('span'); rank.className = 'rank'; rank.textContent = i + 1;
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = String(r.name || '이름 없음') + (r.me ? ' (나)' : '');
+      const gr = document.createElement('span'); gr.className = 'gr'; gr.textContent = String(r.grade || '');
+      const sc = document.createElement('span'); sc.className = 'sc'; sc.textContent = Number(r.score) + '점';
+      const tm = document.createElement('span'); tm.className = 'tm'; tm.textContent = fmt(Number(r.sec));
+      li.append(rank, nm, gr, sc, tm); ol.append(li);
+    });
+    note.textContent = `전체 ${b.total}명${b.total > b.rows.length ? ` 중 상위 ${b.rows.length}명` : ''}${b.myRank > b.rows.length ? ` · 내 순위 ${b.myRank}위` : ''}`;
+  }
+
+  function setSubmit(msg) { submitMsg = msg; const el = document.getElementById('submit-msg'); if (el) el.textContent = msg; }
+
+  function submitScore(r) {
+    if (!SHEET_API) return;
+    const examId = exam.id;
+    const grade = [...exam.grades].sort((a, b) => b.min - a.min).find(g => r.score >= g.min);
+    const prev = boards[examId] && boards[examId].myBest;
+    setSubmit('순위표에 기록을 올리는 중입니다…');
+    fetch(SHEET_API, { method: 'POST', body: JSON.stringify({
+      level: examId, name: takerName, device: deviceId, score: r.score, raw: r.raw, penalty: r.pen,
+      sec: r.sec, correct: r.correct, total: r.n, grade: grade ? grade.name : ''
+    }) })
+      .then(res => res.json())
+      .then(j => {
+        if (!j.ok) throw new Error(j.error || 'fail');
+        const improved = !prev || r.score > prev.score || (r.score === prev.score && r.sec < prev.sec);
+        setSubmit(improved ? `${takerName} 님의 기록을 순위표에 올렸습니다.${j.myRank ? ` 현재 ${j.myRank}위입니다.` : ''}`
+          : `기록은 저장했지만, 이전 최고 기록(${prev.score}점, ${fmt(prev.sec)})이 더 좋아서 순위는 그대로입니다.`);
+        delete boards[examId]; loadBoard(examId);
+      })
+      .catch(() => setSubmit('순위표에 기록하지 못했습니다. 인터넷 연결을 확인해 주세요. 점수는 위에서 확인할 수 있습니다.'));
+  }
+
+  function renderReview() {
+    const list = document.getElementById('review');
+    const items = exam.questions.map((q, i) => ({ q, i, ok: answers[i] === q.answer })).filter(x => filter === 'all' || !x.ok);
+    if (!items.length) { list.innerHTML = '<li class="empty">틀린 문제가 없습니다. 만점입니다!</li>'; return; }
+    list.innerHTML = items.map(({ q, i, ok }) => `
+      <li>
+        <div class="head"><span class="mark ${ok ? 'ok' : 'bad'}">${ok ? '정답' : '오답'}</span><span class="qt">${i + 1}. ${esc(q.question)}</span></div>
+        <div class="ans">
+          <span class="mine ${ok ? '' : 'bad'}">내 답: ${NUM[answers[i]] || ''} ${esc(q.choices[answers[i]] ?? '미응답')}</span>
+          ${ok ? '' : `<span class="right">정답: ${NUM[q.answer]} ${esc(q.choices[q.answer])}</span>`}
+        </div>
+        <p class="exp">${esc(q.explanation || '')}</p>
+      </li>`).join('');
+  }
+})();
+</script>
+</body>
+</html>
